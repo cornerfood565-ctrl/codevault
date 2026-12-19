@@ -1,0 +1,44 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { Archive, Bell, ChevronDown, Clock3, Code2, Database, FileCode2, Folder, FolderPlus, HardDrive, LayoutDashboard, LockKeyhole, Search, Settings, ShieldCheck, UploadCloud, Users, Zap } from 'lucide-react';
+
+type Project = { id: number; name: string; description: string; visibility: 'Private' | 'Public'; versions: number; size: string; updated: string; language: string };
+const initialProjects: Project[] = [
+  { id: 1, name: 'Godelin', description: 'Android browser · Kotlin and Jetpack Compose', visibility: 'Private', versions: 3, size: '148 MB', updated: 'Today', language: 'Kotlin' },
+  { id: 2, name: 'BORON', description: 'Fabric performance mod for Minecraft', visibility: 'Private', versions: 2, size: '26 MB', updated: 'Yesterday', language: 'Java' },
+  { id: 3, name: 'REDLINE', description: 'Isometric multiplayer survival game', visibility: 'Private', versions: 1, size: '312 MB', updated: '2 days ago', language: 'C#' },
+];
+export default function Home() {
+  const [projects, setProjects] = useState(initialProjects);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('All projects');
+  const [modal, setModal] = useState(false);
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [visibility, setVisibility] = useState<'Private' | 'Public'>('Private');
+  const [message, setMessage] = useState('');
+  const visibleProjects = useMemo(() => projects.filter(p => (filter === 'All projects' || (filter === 'Private' ? p.visibility === 'Private' : p.visibility === 'Public')) && `${p.name} ${p.description} ${p.language}`.toLowerCase().includes(query.toLowerCase())), [projects, filter, query]);
+  function createProject() { if (!name.trim()) return; setProjects(old => [{ id: Date.now(), name: name.trim(), description: description.trim() || 'No description added yet', visibility, versions: 0, size: '—', updated: 'Just now', language: 'Not detected' }, ...old]); setName(''); setDescription(''); setModal(false); setMessage('Project added to this preview. Connect Supabase to save it permanently.'); }
+  return <div className="app-shell">
+    <aside className="sidebar">
+      <div className="brand"><div className="brand-mark"><Database size={18}/></div><span>CodeVault</span></div>
+      <div className="workspace-label">Workspace</div>
+      <nav className="nav"><button className="active"><LayoutDashboard size={16}/>Dashboard</button><button onClick={() => setFilter('All projects')}><Folder size={16}/>All projects</button><button onClick={() => setMessage('Shared projects will appear here when team access is connected.')}><Users size={16}/>Shared with me</button><button onClick={() => setMessage('Trash and recovery will be enabled with the storage backend.')}><Archive size={16}/>Trash</button></nav>
+      <div className="sidebar-bottom"><div className="storage-card"><div className="storage-top"><span>Storage overview</span><HardDrive size={13}/></div><div className="storage-bar"><span/></div><div className="storage-foot">Storage usage appears after Supabase is connected.</div></div><div className="user-card"><div className="avatar">CV</div><div className="user-meta">Your workspace<small>Supabase not connected</small></div><ChevronDown size={14} style={{marginLeft:'auto',color:'#777783'}}/></div></div>
+    </aside>
+    <main className="main">
+      <header className="topbar"><div className="crumb">Workspace <span style={{padding:'0 8px',color:'#55555f'}}>/</span> <strong>Dashboard</strong></div><div className="top-actions"><div className="search"><Search size={14}/><input aria-label="Search projects" placeholder="Search projects..." value={query} onChange={e => setQuery(e.target.value)}/></div><button className="icon-btn" aria-label="Notifications" onClick={() => setMessage('You are all caught up.')}><Bell size={15}/></button><button className="icon-btn" aria-label="Settings" onClick={() => setMessage('Workspace settings will be available after authentication is connected.')}><Settings size={15}/></button></div></header>
+      <div className="content"><div className="eyebrow">Your developer workspace</div><div className="heading-row"><div><h1>Good to see you.</h1><p className="sub">Your team's source code, organized in one secure place.</p></div><button className="primary" onClick={() => setModal(true)}><FolderPlus size={15}/>New project</button></div>
+        <section className="stats"><div className="stat"><div className="stat-label"><Folder size={14}/>Total projects</div><div className="stat-value">{projects.length.toString().padStart(2,'0')}</div><div className="stat-note">Across this workspace</div></div><div className="stat"><div className="stat-label"><Clock3 size={14}/>Stored versions</div><div className="stat-value">{projects.reduce((n,p)=>n+p.versions,0).toString().padStart(2,'0')}</div><div className="stat-note">Previous uploads preserved</div></div><div className="stat"><div className="stat-label"><ShieldCheck size={14}/>Private projects</div><div className="stat-value">{projects.filter(p=>p.visibility==='Private').length.toString().padStart(2,'0')}</div><div className="stat-note">Access-controlled projects</div></div></section>
+        <div className="section-head"><h2>Projects</h2><div className="filters">{['All projects','Private','Public'].map(f=><button key={f} className={`filter ${filter===f?'selected':''}`} onClick={()=>setFilter(f)}>{f}</button>)}</div></div>
+        <section className="projects">{visibleProjects.length ? visibleProjects.map(p=><article className="project" key={p.id}><div className="project-top"><div className="folder-icon"><Folder size={17}/></div><span className="visibility">{p.visibility==='Private'?'Private':'Public'}</span></div><h3>{p.name}</h3><p>{p.description}</p><div className="project-meta"><span><FileCode2 size={12}/>{p.language}</span><span><Clock3 size={12}/>{p.versions} versions</span><span>{p.size}</span></div></article>) : <div className="empty">No projects match your search.</div>}</section>
+        <div className="section-head"><h2>Recent workspace activity</h2><button className="muted-link" onClick={()=>setMessage('Activity history will be available once the database is connected.')}>View activity</button></div>
+        <section className="activity"><div className="activity-row"><div className="activity-icon"><UploadCloud size={14}/></div><div className="activity-text">Your CodeVault workspace is ready<small>Initial dashboard preview</small></div><span className="activity-time">Just now</span></div><div className="activity-row"><div className="activity-icon"><Code2 size={14}/></div><div className="activity-text">Version-based project storage selected<small>Older uploads will be retained</small></div><span className="activity-time">Setup</span></div><div className="activity-row"><div className="activity-icon"><Zap size={14}/></div><div className="activity-text">Cloud storage connection pending<small>Connect your Supabase project to enable real uploads</small></div><span className="activity-time">Pending</span></div></section>
+        <div className="notice"><LockKeyhole size={15} style={{flexShrink:0,marginTop:1}}/><span><strong>Preview mode.</strong> This deployment currently shows the CodeVault interface with sample project data. Persistent accounts, team permissions, uploads and version storage become active after Supabase is configured.</span></div>
+        {message && <div className="notice" role="status"><span>{message}</span><button className="muted-link" onClick={()=>setMessage('')}>Dismiss</button></div>}
+      </div>
+    </main>
+    {modal && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setModal(false)}}><div className="modal"><h2>Create a project</h2><p>Set up a project space for your source code. Persistent saving will be enabled when Supabase is connected.</p><label htmlFor="project-name">Project name</label><input id="project-name" placeholder="e.g. My Android App" value={name} onChange={e=>setName(e.target.value)}/><label htmlFor="project-description">Description</label><input id="project-description" placeholder="What are you building?" value={description} onChange={e=>setDescription(e.target.value)}/><label htmlFor="project-visibility">Visibility</label><select id="project-visibility" value={visibility} onChange={e=>setVisibility(e.target.value as 'Private'|'Public')} style={{width:'100%',height:38,background:'#0d0d11',border:'1px solid #27272f',borderRadius:7,color:'white',padding:'0 10px',fontSize:12}}><option>Private</option><option>Public</option></select><div className="modal-actions"><button className="secondary" onClick={()=>setModal(false)}>Cancel</button><button className="primary" onClick={createProject}>Create project</button></div></div></div>}
+  </div>;
+}
