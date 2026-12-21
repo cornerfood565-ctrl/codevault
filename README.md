@@ -88,10 +88,10 @@ Open http://localhost:3000.
 1. Create a Supabase project.
 2. Run the SQL migration in `supabase/migrations/0001_initial_schema.sql`.
 3. Create a private Storage bucket named `codevault-projects`.
-4. Copy `.env.example` to `.env.local` and add the project URL and anon key.
+4. Copy `.env.example` to `.env.local` and add the project URL and publishable/anon key. Set the same two values in Vercel Project Settings → Environment Variables, for Production and Preview, then redeploy.
 5. Configure the trusted upload/extraction worker before enabling archive extraction in production.
 
-The dashboard currently remains a preview with sample data until authentication, database queries, storage policies and server workflows are connected.
+The dashboard now includes Supabase email/password authentication, personal workspace provisioning, persistent project creation, project status/metadata, and direct private-bucket uploads for individual files and folders. Apply every migration before using it. ZIP files are currently stored as archive objects; safe extraction and indexed ZIP browsing require the separate worker and are not yet implemented. Project detail/file browsing, download UI, team invitations, trash and activity history remain future milestones.
 
 ## Security
 
