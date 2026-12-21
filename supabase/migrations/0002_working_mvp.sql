@@ -41,31 +41,36 @@ create trigger on_auth_user_created_codevault
 after insert on auth.users
 for each row execute procedure public.handle_new_codevault_user();
 
+-- Only owners, admins and developers may write project content.
+create or replace function public.can_write_org(org_id uuid)
+returns boolean language sql stable security definer set search_path = public
+as $ select exists(select 1 from public.memberships m where m.organization_id = org_id and m.user_id = auth.uid() and m.role in ('owner','admin','developer')) $;
+
 -- Allow project owners and organization editors to create and manage project metadata.
 drop policy if exists "Organization developers create projects" on public.projects;
 create policy "Workspace members create projects" on public.projects
 for insert to authenticated
-with check (created_by = auth.uid() and public.is_org_member(organization_id));
+with check (created_by = auth.uid() and public.can_write_org(organization_id));
 
 create policy "Project creators update projects" on public.projects
 for update to authenticated
-using (created_by = auth.uid() or public.is_org_member(organization_id))
-with check (created_by = auth.uid() or public.is_org_member(organization_id));
+using (public.can_write_org(organization_id))
+with check (public.can_write_org(organization_id));
 
 create policy "Project creators delete projects" on public.projects
 for delete to authenticated
-using (created_by = auth.uid() or public.is_org_member(organization_id));
+using (public.can_write_org(organization_id));
 
 create policy "Workspace members create versions" on public.project_versions
 for insert to authenticated
-with check (uploaded_by = auth.uid() and public.is_org_member((select p.organization_id from public.projects p where p.id = project_id)));
+with check (uploaded_by = auth.uid() and public.can_write_org((select p.organization_id from public.projects p where p.id = project_id)));
 
 create policy "Workspace members create file records" on public.files
 for insert to authenticated
 with check (exists (
   select 1 from public.project_versions v
   join public.projects p on p.id = v.project_id
-  where v.id = version_id and public.is_org_member(p.organization_id)
+  where v.id = version_id and public.can_write_org(p.organization_id)
 ));
 
 create policy "Workspace members update latest version" on public.projects
@@ -91,7 +96,7 @@ create policy "CodeVault members can upload project objects" on storage.objects
 for insert to authenticated
 with check (
   bucket_id = 'codevault-projects'
-  and public.is_org_member((
+  and public.can_write_org((
     select p.organization_id from public.projects p
     where p.id = ((storage.foldername(name))[1])::uuid
   ))
