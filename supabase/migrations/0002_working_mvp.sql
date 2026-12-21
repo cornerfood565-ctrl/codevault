@@ -73,12 +73,7 @@ with check (exists (
   where v.id = version_id and public.can_write_org(p.organization_id)
 ));
 
-create policy "Workspace members update latest version" on public.projects
-for update to authenticated
-using (public.is_org_member(organization_id))
-with check (public.is_org_member(organization_id));
-
--- A private bucket: all object names start with project UUID/version UUID.
+-- A private bucket: all object names start with project UUID/version UUID.\n all object names start with project UUID/version UUID.
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values ('codevault-projects','codevault-projects',false,104857600,null)
 on conflict (id) do update set public=false, file_size_limit=104857600;
