@@ -1,100 +1,129 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
-import { Activity, Archive, Bell, Check, ChevronDown, Clock3, Code2, Database, FileCode2, Folder, FolderPlus, HardDrive, LayoutDashboard, LockKeyhole, MoreHorizontal, Pin, Plus, Search, Sparkles, Star, UploadCloud, X } from 'lucide-react';
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, Archive, Bell, Check, Clock3, Code2, Database, FileCode2, Folder, FolderPlus, HardDrive, LayoutDashboard, LockKeyhole, LogOut, MoreHorizontal, Pin, Search, Star, UploadCloud, X } from 'lucide-react';
+import { createClient } from '@/lib/supabase/client';
 
 type Project = {
-  id: number; name: string; description: string; status: 'Complete' | 'Incomplete';
-  versions: number; size: string; updated: string; language: string; color: string;
-  cover?: string; pinned?: boolean; favorite?: boolean;
+  id: string; name: string; description: string; status: 'Complete'|'Incomplete';
+  language: string; category: string; tags: string[]; icon: string; cover_url: string|null;
+  is_pinned: boolean; is_favorite: boolean; created_at: string; updated_at: string;
+  latest_version_id: string|null; versions?: { count: number }[];
 };
-const initialProjects: Project[] = [
-  { id: 1, name: 'Godelin', description: 'Android browser · Kotlin and Jetpack Compose', status: 'Complete', versions: 3, size: '148 MB', updated: 'Today', language: 'Kotlin', color: 'lime', pinned: true, favorite: true },
-  { id: 2, name: 'BORON', description: 'Fabric performance mod for Minecraft', status: 'Incomplete', versions: 2, size: '26 MB', updated: 'Yesterday', language: 'Java', color: 'blue' },
-  { id: 3, name: 'REDLINE', description: 'Isometric multiplayer survival game', status: 'Incomplete', versions: 1, size: '312 MB', updated: '2 days ago', language: 'C#', color: 'amber' },
-];
+type SelectedFile = File & { webkitRelativePath?: string };
 
 export default function Home() {
-  const [projects, setProjects] = useState(initialProjects);
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState('All projects');
-  const [sort, setSort] = useState('Recently updated');
-  const [view, setView] = useState<'grid'|'list'>('grid');
-  const [modal, setModal] = useState<'project'|'upload'|null>(null);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [status, setStatus] = useState<'Complete'|'Incomplete'>('Incomplete');
-  const [message, setMessage] = useState('');
-  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
-  const [menuProject, setMenuProject] = useState<number|null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);\n  const folderRef = useRef<HTMLInputElement>(null);
+  const supabase = useMemo(() => createClient(), []);
+  const [user,setUser] = useState<{id:string;email?:string}|null>(null);
+  const [authReady,setAuthReady] = useState(false);
+  const [authMode,setAuthMode] = useState<'signin'|'signup'>('signin');
+  const [email,setEmail] = useState('');
+  const [password,setPassword] = useState('');
+  const [displayName,setDisplayName] = useState('');
+  const [authBusy,setAuthBusy] = useState(false);
+  const [projects,setProjects] = useState<Project[]>([]);
+  const [orgId,setOrgId] = useState<string|null>(null);
+  const [query,setQuery] = useState('');
+  const [filter,setFilter] = useState('All projects');
+  const [sort,setSort] = useState('Recently updated');
+  const [view,setView] = useState<'grid'|'list'>('grid');
+  const [modal,setModal] = useState(false);
+  const [name,setName] = useState('');
+  const [description,setDescription] = useState('');
+  const [status,setStatus] = useState<'Complete'|'Incomplete'>('Incomplete');
+  const [language,setLanguage] = useState('Unknown');
+  const [category,setCategory] = useState('Other');
+  const [tags,setTags] = useState('');
+  const [versionNotes,setVersionNotes] = useState('Initial upload');
+  const [files,setFiles] = useState<SelectedFile[]>([]);
+  const [busy,setBusy] = useState(false);
+  const [message,setMessage] = useState('');
+  const [menuProject,setMenuProject] = useState<string|null>(null);
+  const fileInput=useRef<HTMLInputElement>(null);
+  const folderInput=useRef<HTMLInputElement>(null);
 
-  const visibleProjects = useMemo(() => {
-    const list = projects.filter(p => (filter === 'All projects' || p.status === filter) && `${p.name} ${p.description} ${p.language}`.toLowerCase().includes(query.toLowerCase()));
-    return [...list].sort((a,b) => sort === 'Name' ? a.name.localeCompare(b.name) : sort === 'Most versions' ? b.versions-a.versions : Number(Boolean(b.pinned))-Number(Boolean(a.pinned)));
-  }, [projects, filter, query, sort]);
+  const loadProjects=useCallback(async (uid:string) => {
+    if(!supabase) return;
+    const {data:membership,error:memberError}=await supabase.from('memberships').select('organization_id').eq('user_id',uid).limit(1).maybeSingle();
+    if(memberError) { setMessage(memberError.message); return; }
+    if(!membership?.organization_id) { setProjects([]); setOrgId(null); return; }
+    setOrgId(membership.organization_id);
+    const {data,error}=await supabase.from('projects').select('id,name,description,status,language,category,tags,icon,cover_url,is_pinned,is_favorite,created_at,updated_at,latest_version_id,project_versions(count)').eq('organization_id',membership.organization_id).order('updated_at',{ascending:false});
+    if(error) setMessage(error.message); else setProjects((data??[]) as unknown as Project[]);
+  },[supabase]);
 
-  function createProject() {
-    if (!name.trim()) return;
-    setProjects(old => [{ id: Date.now(), name: name.trim(), description: description.trim() || 'No description added yet', status, versions: 0, size: '—', updated: 'Just now', language: 'Not detected', color: 'lime' }, ...old]);
-    setName(''); setDescription(''); setStatus('Incomplete'); setModal(null);
-    setMessage('Project added to this preview. Connect Supabase to save it permanently.');
+  useEffect(()=>{
+    if(!supabase){setAuthReady(true);return;}
+    supabase.auth.getSession().then(({data})=>{setUser(data.session?.user?{id:data.session.user.id,email:data.session.user.email}:null);setAuthReady(true);});
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{setUser(session?.user?{id:session.user.id,email:session.user.email}:null);});
+    return ()=>subscription.unsubscribe();
+  },[supabase]);
+
+  useEffect(()=>{if(user) void loadProjects(user.id); else {setProjects([]);setOrgId(null);}},[user,loadProjects]);
+
+  async function authenticate(e:FormEvent){
+    e.preventDefault(); if(!supabase)return; setAuthBusy(true);setMessage('');
+    const result=authMode==='signin'
+      ? await supabase.auth.signInWithPassword({email,password})
+      : await supabase.auth.signUp({email,password,options:{data:{display_name:displayName.trim()||email.split('@')[0]}}});
+    setAuthBusy(false);
+    if(result.error) setMessage(result.error.message);
+    else if(authMode==='signup'&&!result.data.session) setMessage('Account created. Check your email to confirm your address, then sign in.');
+    else setMessage(authMode==='signup'?'Account created. Your workspace is ready.':'Signed in successfully.');
   }
-  function toggleProject(id:number, field:'pinned'|'favorite') {
-    setProjects(old=>old.map(p=>p.id===id?{...p,[field]:!p[field]}:p));
+
+  async function createProject(e:FormEvent){
+    e.preventDefault(); if(!supabase||!user||!orgId||!name.trim())return;
+    setBusy(true);setMessage('');
+    const slug=name.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,55)+'-'+crypto.randomUUID().slice(0,6);
+    const {data:project,error}=await supabase.from('projects').insert({organization_id:orgId,created_by:user.id,name:name.trim(),slug,description:description.trim(),status,language,category,tags:tags.split(',').map(t=>t.trim()).filter(Boolean)}).select('*').single();
+    if(error||!project){setBusy(false);setMessage(error?.message??'Could not create project.');return;}
+    if(files.length){
+      const totalBytes=files.reduce((n,f)=>n+f.size,0);
+      const {data:version,error:versionError}=await supabase.from('project_versions').insert({project_id:project.id,version_number:1,description:versionNotes.trim(),uploaded_by:user.id,total_bytes:totalBytes,file_count:files.length}).select('*').single();
+      if(versionError||!version){setBusy(false);setMessage('Project created, but version setup failed: '+(versionError?.message??'Unknown error'));await loadProjects(user.id);return;}
+      const fileRows=[];
+      for(const file of files){
+        const relative=(file.webkitRelativePath||file.name).replace(/\\/g,'/').replace(/^\/+/, '');
+        if(relative.split('/').some(part=>part==='..'||part==='.'||!part)){setBusy(false);setMessage('Unsafe file path rejected: '+file.name);return;}
+        const objectPath=project.id+'/'+version.id+'/'+relative;
+        const {error:uploadError}=await supabase.storage.from('codevault-projects').upload(objectPath,file,{upsert:false,contentType:file.type||'application/octet-stream'});
+        if(uploadError){setBusy(false);setMessage('Project and version were created, but upload failed for '+file.name+': '+uploadError.message);await loadProjects(user.id);return;}
+        fileRows.push({version_id:version.id,path:relative,name:relative.split('/').pop()||file.name,is_directory:false,content_type:file.type||'application/octet-stream',byte_size:file.size,storage_path:objectPath});
+      }
+      const {error:filesError}=await supabase.from('files').insert(fileRows);
+      if(filesError){setBusy(false);setMessage('Files uploaded, but indexing metadata failed: '+filesError.message);await loadProjects(user.id);return;}
+      await supabase.from('projects').update({latest_version_id:version.id}).eq('id',project.id);
+    }
+    setBusy(false);setModal(false);setName('');setDescription('');setFiles([]);setTags('');await loadProjects(user.id);
+    setMessage(files.length?'Project created and source files uploaded.':'Project created successfully.');
+  }
+
+  async function toggleProject(project:Project,field:'is_pinned'|'is_favorite'){
+    if(!supabase)return;
+    const {error}=await supabase.from('projects').update({[field]:!project[field]}).eq('id',project.id);
+    if(error)setMessage(error.message);else if(user)await loadProjects(user.id);
     setMenuProject(null);
   }
-  function formatSize(bytes:number) { return bytes < 1024*1024 ? (bytes/1024).toFixed(0)+' KB' : (bytes/1024/1024).toFixed(1)+' MB'; }
+
+  async function signOut(){if(supabase)await supabase.auth.signOut();setMessage('Signed out.');}
+  const visible=projects.filter(p=>(filter==='All projects'||p.status===filter)&&[p.name,p.description,p.language,p.category,...p.tags].join(' ').toLowerCase().includes(query.toLowerCase())).sort((a,b)=>sort==='Name'?a.name.localeCompare(b.name):sort==='Most versions'?(b.versions?.[0]?.count??0)-(a.versions?.[0]?.count??0):Number(b.is_pinned)-Number(a.is_pinned));
+  const versionCount=projects.reduce((n,p)=>n+(p.versions?.[0]?.count??0),0);
+  const fileSize=(bytes:number)=>bytes<1048576?(bytes/1024).toFixed(0)+' KB':(bytes/1048576).toFixed(1)+' MB';
+
+  if(!authReady)return <div className="auth-screen"><div className="auth-card">Loading CodeVault…</div></div>;
+  if(!supabase)return <div className="auth-screen"><div className="auth-card"><div className="brand"><div className="brand-mark"><Database size={18}/></div>CodeVault</div><h1>Connect your workspace</h1><p>Supabase environment variables are missing. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to your Vercel project, then redeploy.</p><div className="notice"><LockKeyhole size={15}/> Never put a service-role key in browser environment variables.</div></div></div>;
+  if(!user)return <div className="auth-screen"><form className="auth-card" onSubmit={authenticate}><div className="brand"><div className="brand-mark"><Database size={18}/></div>CodeVault</div><div className="eyebrow"><span className="eyebrow-dot"/> Your developer workspace</div><h1>{authMode==='signin'?'Welcome back.':'Create your account.'}</h1><p>Sign in to securely access your source-code workspace.</p>{authMode==='signup'&&<><label htmlFor="display-name">Your name</label><input id="display-name" value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Display name"/></>}<label htmlFor="email">Email</label><input id="email" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/><label htmlFor="password">Password</label><input id="password" type="password" autoComplete={authMode==='signin'?'current-password':'new-password'} minLength={8} required value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters"/><button className="primary auth-submit" disabled={authBusy}>{authBusy?'Please wait…':authMode==='signin'?'Sign in':'Create account'}</button><button type="button" className="auth-switch" onClick={()=>{setAuthMode(authMode==='signin'?'signup':'signin');setMessage('')}}>{authMode==='signin'?'New to CodeVault? Create an account':'Already have an account? Sign in'}</button>{message&&<div className="notice" role="status">{message}</div>}</form></div>;
 
   return <div className="app-shell">
-    <aside className="sidebar">
-      <div className="brand"><div className="brand-mark"><Database size={18}/></div><span>CodeVault</span></div>
-      <div className="workspace-label">Workspace</div>
-      <nav className="nav">
-        <button className="active"><LayoutDashboard size={16}/>Dashboard</button>
-        <button onClick={()=>{setFilter('All projects');setMessage('Showing all projects.')}}><Folder size={16}/>All projects</button>
-        <button onClick={()=>setModal('upload')}><UploadCloud size={16}/>Upload files<span className="nav-plus"><Plus size={13}/></span></button>
-        <button onClick={()=>setMessage('Version history will be available when the storage backend is connected.')}><Clock3 size={16}/>Version history</button>
-        <button onClick={()=>setMessage('Activity history will be available when the database is connected.')}><Activity size={16}/>Activity</button>
-        <button onClick={()=>setMessage('Trash and recovery will be enabled with the storage backend.')}><Archive size={16}/>Trash</button>
-      </nav>
-      <div className="sidebar-bottom">
-        <div className="storage-card"><div className="storage-top"><span>Storage overview</span><HardDrive size={13}/></div><div className="storage-bar"><span/></div><div className="storage-foot">Usage available after Supabase setup.</div></div>
-        <div className="user-card"><div className="avatar">CV</div><div className="user-meta">Your workspace<small>Preview workspace</small></div><ChevronDown size={14} style={{marginLeft:'auto',color:'#8b9294'}}/></div>
-      </div>
-    </aside>
-    <main className="main">
-      <header className="topbar"><div className="crumb">Workspace <span className="crumb-slash">/</span> <strong>Dashboard</strong></div><div className="top-actions"><div className="search"><Search size={14}/><input aria-label="Search projects" placeholder="Search projects..." value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="icon-btn" aria-label="Notifications" onClick={()=>setMessage('You are all caught up.')}><Bell size={15}/></button></div></header>
-      <div className="content">
-        <div className="eyebrow"><span className="eyebrow-dot"/> Your developer workspace</div>
-        <div className="heading-row"><div><h1>Good to see you.</h1><p className="sub">Your team's source code, organized in one secure place.</p></div><div className="heading-actions"><button className="secondary-action" onClick={()=>setModal('upload')}><UploadCloud size={15}/>Upload files</button><button className="primary" onClick={()=>setModal('project')}><FolderPlus size={15}/>New project</button></div></div>
-        <section className="stats">
-          <div className="stat"><div className="stat-label"><Folder size={14}/>Total projects</div><div className="stat-value">{projects.length.toString().padStart(2,'0')}</div><div className="stat-note">Across this workspace</div></div>
-          <div className="stat"><div className="stat-label"><Clock3 size={14}/>Stored versions</div><div className="stat-value">{projects.reduce((n,p)=>n+p.versions,0).toString().padStart(2,'0')}</div><div className="stat-note">Previous uploads preserved</div></div>
-          <div className="stat"><div className="stat-label"><Check size={14}/>Complete projects</div><div className="stat-value">{projects.filter(p=>p.status==='Complete').length.toString().padStart(2,'0')}</div><div className="stat-note">Manually marked complete</div></div>
-        </section>
-        <div className="section-head project-section-head"><div><h2>Projects</h2><p className="section-sub">Your work, all in one place.</p></div><div className="project-tools"><div className="filters">{['All projects','Complete','Incomplete'].map(f=><button key={f} className={`filter ${filter===f?'selected':''}`} onClick={()=>setFilter(f)}>{f}</button>)}</div><select className="sort-select" aria-label="Sort projects" value={sort} onChange={e=>setSort(e.target.value)}><option>Recently updated</option><option>Name</option><option>Most versions</option></select><div className="view-switch"><button className={view==='grid'?'chosen':''} aria-label="Grid view" onClick={()=>setView('grid')}>▦</button><button className={view==='list'?'chosen':''} aria-label="List view" onClick={()=>setView('list')}>☷</button></div></div></div>
-        <section className={`projects ${view==='list'?'list-view':''}`}>
-          {visibleProjects.length ? visibleProjects.map(p=><article className={`project project-${p.color}`} key={p.id}>
-            <div className="project-cover"><div className="cover-noise"/><div className="cover-top"><div className="project-emblem">{p.language==='Kotlin'?<Code2 size={22}/>:p.language==='Java'?<FileCode2 size={22}/>:<Sparkles size={22}/>}</div><div className="cover-actions"><span className={`status-pill ${p.status.toLowerCase()}`}><span/>{p.status}</span><button className="more-btn" aria-label={`More options for ${p.name}`} onClick={()=>setMenuProject(menuProject===p.id?null:p.id)}><MoreHorizontal size={17}/></button></div></div><div className="cover-bottom"><span className="cover-kicker">PROJECT / {String(p.id).padStart(3,'0')}</span>{p.pinned&&<span className="pinned-label"><Pin size={11}/> PINNED</span>}</div>
-              {menuProject===p.id&&<div className="project-menu"><button onClick={()=>toggleProject(p.id,'pinned')}><Pin size={13}/>{p.pinned?'Unpin project':'Pin project'}</button><button onClick={()=>toggleProject(p.id,'favorite')}><Star size={13}/>{p.favorite?'Remove favorite':'Add to favorites'}</button><button onClick={()=>{setMenuProject(null);setMessage('Project settings will be available when project editing is implemented.')}}>Project details</button></div>}
-            </div>
-            <div className="project-body"><div className="project-title-row"><div><h3>{p.name}</h3><p>{p.description}</p></div>{p.favorite&&<Star className="favorite-star" size={15} fill="currentColor"/>}</div>
-              <div className="project-meta"><span><FileCode2 size={13}/>{p.language}</span><span><Clock3 size={13}/>{p.versions} versions</span><span><HardDrive size={13}/>{p.size}</span></div>
-              <div className="project-footer"><span>Updated {p.updated.toLowerCase()}</span><button className="open-project" onClick={()=>setMessage(`${p.name} workspace view will be available in the project-page milestone.`)}>Open project <span>↗</span></button></div>
-            </div>
-          </article>) : <div className="empty">No projects match your search.</div>}
-        </section>
-        <div className="section-head activity-head"><div><h2>Recent workspace activity</h2><p className="section-sub">A quick look at what's happening.</p></div><button className="muted-link" onClick={()=>setMessage('Activity history will be available once the database is connected.')}>View activity ↗</button></div>
-        <section className="activity"><div className="activity-row"><div className="activity-icon"><UploadCloud size={14}/></div><div className="activity-text">Your CodeVault workspace is ready<small>Dashboard preview initialized</small></div><span className="activity-time">Just now</span></div><div className="activity-row"><div className="activity-icon"><Code2 size={14}/></div><div className="activity-text">Version-based project storage selected<small>Older uploads will be retained</small></div><span className="activity-time">Setup</span></div><div className="activity-row"><div className="activity-icon"><ZapIcon/></div><div className="activity-text">Cloud storage connection pending<small>Connect Supabase to enable persistent uploads</small></div><span className="activity-time">Pending</span></div></section>
-        <div className="notice"><LockKeyhole size={15}/><span><strong>Preview mode.</strong> This dashboard still uses sample data. Accounts, real uploads, team permissions and persistent versions require Supabase and the storage worker.</span></div>
-        {message&&<div className="notice" role="status"><span>{message}</span><button className="muted-link" onClick={()=>setMessage('')}>Dismiss</button></div>}
-      </div>
-    </main>
-    {modal&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setModal(null)}}><div className="modal">
-      <button className="modal-close" aria-label="Close" onClick={()=>setModal(null)}><X size={17}/></button>
-      {modal==='project'?<><div className="modal-icon"><FolderPlus size={19}/></div><h2>Create a project</h2><p>Set up a dedicated space for your source code.</p><label htmlFor="project-name">Project name</label><input id="project-name" placeholder="e.g. My Android App" value={name} onChange={e=>setName(e.target.value)}/><label htmlFor="project-description">Description</label><input id="project-description" placeholder="What are you building?" value={description} onChange={e=>setDescription(e.target.value)}/><label htmlFor="project-status">Project status</label><select id="project-status" value={status} onChange={e=>setStatus(e.target.value as 'Complete'|'Incomplete')}><option>Incomplete</option><option>Complete</option></select><div className="modal-actions"><button className="secondary" onClick={()=>setModal(null)}>Cancel</button><button className="primary" onClick={createProject}>Create project</button></div></>:<><div className="modal-icon"><UploadCloud size={19}/></div><h2>Upload source files</h2><p>Choose a project archive or multiple source files. Upload processing will activate after storage is connected.</p><label className="dropzone" htmlFor="source-files"><UploadCloud size={25}/><strong>Choose ZIP or individual files</strong><span>ZIP archives and multiple source files</span><input ref={fileRef} id="source-files" type="file" multiple onChange={e=>setSelectedFiles(Array.from(e.target.files??[]))}/></label><input ref={folderRef} type="file" multiple hidden onChange={e=>setSelectedFiles(Array.from(e.target.files??[]))}/><button className="folder-picker" type="button" onClick={()=>{folderRef.current?.setAttribute("webkitdirectory","");folderRef.current?.click()}}> <Folder size={14}/> Choose a folder</button>{selectedFiles.length>0&&<div className="selected-files">{selectedFiles.slice(0,5).map(f=><div key={f.name}><FileCode2 size={13}/><span>{f.name}</span><small>{formatSize(f.size)}</small></div>)}{selectedFiles.length>5&&<small>+{selectedFiles.length-5} more files</small>}</div>}<div className="upload-note"><LockKeyhole size={13}/> Files are only selected locally in this preview; they are not uploaded or stored yet.</div><div className="modal-actions"><button className="secondary" onClick={()=>{setModal(null);setSelectedFiles([])}}>Cancel</button><button className="primary" disabled={!selectedFiles.length} onClick={()=>{setModal(null);setMessage(`${selectedFiles.length} file(s) selected. Connect Supabase and the upload worker to enable real uploads.`);setSelectedFiles([])}}>Continue</button></div></>}
-    </div></div>}
+    <aside className="sidebar"><div className="brand"><div className="brand-mark"><Database size={18}/></div><span>CodeVault</span></div><div className="workspace-label">Workspace</div><nav className="nav"><button className="active"><LayoutDashboard size={16}/>Dashboard</button><button onClick={()=>setFilter('All projects')}><Folder size={16}/>All projects</button><button onClick={()=>setMessage('Use New project to upload files into a project.')}><UploadCloud size={16}/>Upload files</button><button onClick={()=>setMessage('Open a project to inspect its retained versions.')}><Clock3 size={16}/>Version history</button><button onClick={()=>setMessage('Activity log is being added in a later milestone.')}><Activity size={16}/>Activity</button><button onClick={()=>setMessage('Trash and recovery are not yet enabled.')}><Archive size={16}/>Trash</button></nav><div className="sidebar-bottom"><div className="storage-card"><div className="storage-top"><span>Storage overview</span><HardDrive size={13}/></div><div className="storage-foot">Storage usage is calculated from your project versions.</div></div><div className="user-card"><div className="avatar">{(user.email||'CV').slice(0,2).toUpperCase()}</div><div className="user-meta">{user.email}<small>Signed in</small></div><button className="signout-btn" title="Sign out" onClick={signOut}><LogOut size={14}/></button></div></div></aside>
+    <main className="main"><header className="topbar"><div className="crumb">Workspace <span className="crumb-slash">/</span> <strong>Dashboard</strong></div><div className="top-actions"><div className="search"><Search size={14}/><input aria-label="Search projects" placeholder="Search projects..." value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="icon-btn" aria-label="Notifications" onClick={()=>setMessage('You are all caught up.')}><Bell size={15}/></button></div></header>
+    <div className="content"><div className="eyebrow"><span className="eyebrow-dot"/> Your developer workspace</div><div className="heading-row"><div><h1>Good to see you.</h1><p className="sub">Your team's source code, organized in one secure place.</p></div><div className="heading-actions"><button className="primary" onClick={()=>setModal(true)}><FolderPlus size={15}/>New project</button></div></div>
+    <section className="stats"><div className="stat"><div className="stat-label"><Folder size={14}/>Total projects</div><div className="stat-value">{String(projects.length).padStart(2,'0')}</div><div className="stat-note">Saved in your workspace</div></div><div className="stat"><div className="stat-label"><Clock3 size={14}/>Stored versions</div><div className="stat-value">{String(versionCount).padStart(2,'0')}</div><div className="stat-note">Previous uploads preserved</div></div><div className="stat"><div className="stat-label"><Check size={14}/>Complete projects</div><div className="stat-value">{String(projects.filter(p=>p.status==='Complete').length).padStart(2,'0')}</div><div className="stat-note">Manually marked complete</div></div></section>
+    <div className="section-head project-section-head"><div><h2>Projects</h2><p className="section-sub">Your work, all in one place.</p></div><div className="project-tools"><div className="filters">{['All projects','Complete','Incomplete'].map(f=><button key={f} className={`filter ${filter===f?'selected':''}`} onClick={()=>setFilter(f)}>{f}</button>)}</div><select className="sort-select" value={sort} onChange={e=>setSort(e.target.value)}><option>Recently updated</option><option>Name</option><option>Most versions</option></select><div className="view-switch"><button className={view==='grid'?'chosen':''} onClick={()=>setView('grid')}>▦</button><button className={view==='list'?'chosen':''} onClick={()=>setView('list')}>☷</button></div></div></div>
+    <section className={`projects ${view==='list'?'list-view':''}`}>{visible.length?visible.map(p=><article className="project project-lime" key={p.id}><div className="project-cover"><div className="cover-noise"/><div className="cover-top"><div className="project-emblem"><Code2 size={22}/></div><div className="cover-actions"><span className={`status-pill ${p.status.toLowerCase()}`}><span/>{p.status}</span><button className="more-btn" onClick={()=>setMenuProject(menuProject===p.id?null:p.id)}><MoreHorizontal size={17}/></button></div></div><div className="cover-bottom"><span className="cover-kicker">{p.category.toUpperCase()} / {p.language.toUpperCase()}</span>{p.is_pinned&&<span className="pinned-label"><Pin size={11}/> PINNED</span>}</div>{menuProject===p.id&&<div className="project-menu"><button onClick={()=>toggleProject(p,'is_pinned')}><Pin size={13}/>{p.is_pinned?'Unpin':'Pin'} project</button><button onClick={()=>toggleProject(p,'is_favorite')}><Star size={13}/>{p.is_favorite?'Unfavorite':'Add favorite'}</button></div>}</div><div className="project-body"><div className="project-title-row"><div><h3>{p.name}</h3><p>{p.description||'No description added.'}</p></div>{p.is_favorite&&<Star className="favorite-star" size={15} fill="currentColor"/>}</div><div className="project-meta"><span><FileCode2 size={13}/>{p.language}</span><span><Clock3 size={13}/>{p.versions?.[0]?.count??0} versions</span><span><HardDrive size={13}/>{p.tags.length} tags</span></div><div className="project-footer"><span>Updated {new Date(p.updated_at).toLocaleDateString()}</span><button className="open-project" onClick={()=>setMessage('Project file browser is the next implementation step.')}>Open project ↗</button></div></div></article>):<div className="empty">{query?'No projects match your search.':'No projects yet. Create your first project to get started.'}</div>}</section>
+    <div className="section-head activity-head"><div><h2>Recent workspace activity</h2><p className="section-sub">Your workspace at a glance.</p></div></div><section className="activity"><div className="activity-row"><div className="activity-icon"><LockKeyhole size={14}/></div><div className="activity-text">Signed in to your CodeVault workspace<small>Project data is loaded from Supabase.</small></div><span className="activity-time">Live</span></div><div className="activity-row"><div className="activity-icon"><Database size={14}/></div><div className="activity-text">Cloud database connected<small>Projects and version metadata are persisted.</small></div><span className="activity-time">Connected</span></div></section>
+    {message&&<div className="notice" role="status"><span>{message}</span><button className="muted-link" onClick={()=>setMessage('')}>Dismiss</button></div>}</div></main>
+    {modal&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)setModal(false)}}><form className="modal" onSubmit={createProject}><button type="button" className="modal-close" onClick={()=>setModal(false)}><X size={17}/></button><div className="modal-icon"><FolderPlus size={19}/></div><h2>Create a project</h2><p>Set up a dedicated space for your source code.</p><label htmlFor="project-name">Project name</label><input id="project-name" required maxLength={90} placeholder="e.g. My Android App" value={name} onChange={e=>setName(e.target.value)}/><label htmlFor="project-description">Description</label><input id="project-description" maxLength={500} placeholder="What are you building?" value={description} onChange={e=>setDescription(e.target.value)}/><div className="form-two"><div><label htmlFor="project-status">Project status</label><select id="project-status" value={status} onChange={e=>setStatus(e.target.value as 'Complete'|'Incomplete')}><option>Incomplete</option><option>Complete</option></select></div><div><label htmlFor="project-language">Language</label><select id="project-language" value={language} onChange={e=>setLanguage(e.target.value)}>{['Unknown','Kotlin','Java','JavaScript','TypeScript','Python','C++','C#','Rust','Go','Other'].map(v=><option key={v}>{v}</option>)}</select></div></div><label htmlFor="project-category">Category</label><select id="project-category" value={category} onChange={e=>setCategory(e.target.value)}>{['Other','Android app','Website','Game','Library','Desktop app','Tool'].map(v=><option key={v}>{v}</option>)}</select><label htmlFor="project-tags">Tags (comma separated)</label><input id="project-tags" placeholder="android, kotlin, mobile" value={tags} onChange={e=>setTags(e.target.value)}/><label>Source files (optional)</label><div className="dropzone" onClick={()=>fileInput.current?.click()}><UploadCloud size={25}/><strong>Choose ZIP or individual files</strong><span>Or select a folder below. Maximum 100 MB per file.</span><input ref={fileInput} type="file" multiple hidden onChange={e=>setFiles(Array.from(e.target.files??[]) as SelectedFile[])}/></div><input ref={folderInput} type="file" multiple hidden onChange={e=>setFiles(Array.from(e.target.files??[]) as SelectedFile[])}/><button type="button" className="folder-picker" onClick={()=>{folderInput.current?.setAttribute('webkitdirectory','');folderInput.current?.click()}}><Folder size={14}/> Choose a folder</button>{files.length>0&&<div className="selected-files">{files.slice(0,6).map((f,i)=><div key={i}><FileCode2 size={13}/><span>{f.webkitRelativePath||f.name}</span><small>{fileSize(f.size)}</small></div>)}{files.length>6&&<small>+{files.length-6} more files</small>}<div className="upload-total">Total: {fileSize(files.reduce((n,f)=>n+f.size,0))}</div></div>}<label htmlFor="version-notes">Initial version notes</label><input id="version-notes" value={versionNotes} onChange={e=>setVersionNotes(e.target.value)} placeholder="Initial upload"/><div className="upload-note"><LockKeyhole size={13}/> Uploads are stored in a private Supabase bucket. ZIP files are stored as archives; automatic extraction needs the separate worker.</div><div className="modal-actions"><button type="button" className="secondary" disabled={busy} onClick={()=>setModal(false)}>Cancel</button><button className="primary" disabled={busy||!name.trim()}>{busy?'Creating…':'Create project'}</button></div></form></div>}
   </div>;
 }
-function ZapIcon(){return <span className="zap-glyph">ϟ</span>}
