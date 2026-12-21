@@ -77,6 +77,7 @@ export default function Home() {
     const slug=name.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,55)+'-'+crypto.randomUUID().slice(0,6);
     const {data:project,error}=await supabase.from('projects').insert({organization_id:orgId,created_by:user.id,name:name.trim(),slug,description:description.trim(),status,language,category,tags:tags.split(',').map(t=>t.trim()).filter(Boolean)}).select('*').single();
     if(error||!project){setBusy(false);setMessage(error?.message??'Could not create project.');return;}
+    await supabase.from('activity_logs').insert({organization_id:orgId,project_id:project.id,actor_id:user.id,action:'project_created',details:{project_name:project.name}});
     if(files.length){
       const totalBytes=files.reduce((n,f)=>n+f.size,0);
       const {data:version,error:versionError}=await supabase.from('project_versions').insert({project_id:project.id,version_number:1,description:versionNotes.trim(),uploaded_by:user.id,total_bytes:totalBytes,file_count:files.length}).select('*').single();
