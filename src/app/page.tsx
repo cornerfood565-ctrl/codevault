@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, Archive, Bell, Check, Clock3, Code2, Database, FileCode2, Folder, FolderPlus, HardDrive, LayoutDashboard, LockKeyhole, LogOut, MoreHorizontal, Pin, Search, Star, UploadCloud, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
@@ -16,10 +16,6 @@ export default function Home() {
   const supabase = useMemo(() => createClient(), []);
   const [user,setUser] = useState<{id:string;email?:string}|null>(null);
   const [authReady,setAuthReady] = useState(false);
-  const [authMode,setAuthMode] = useState<'signin'|'signup'>('signin');
-  const [email,setEmail] = useState('');
-  const [password,setPassword] = useState('');
-  const [displayName,setDisplayName] = useState('');
   const [authBusy,setAuthBusy] = useState(false);
   const [projects,setProjects] = useState<Project[]>([]);
   const [orgId,setOrgId] = useState<string|null>(null);
@@ -60,17 +56,6 @@ export default function Home() {
   },[supabase]);
 
   useEffect(()=>{if(user) void loadProjects(user.id); else {setProjects([]);setOrgId(null);}},[user,loadProjects]);
-
-  async function authenticate(e:FormEvent){
-    e.preventDefault(); if(!supabase)return; setAuthBusy(true);setMessage('');
-    const result=authMode==='signin'
-      ? await supabase.auth.signInWithPassword({email,password})
-      : await supabase.auth.signUp({email,password,options:{data:{display_name:displayName.trim()||email.split('@')[0]}}});
-    setAuthBusy(false);
-    if(result.error) setMessage(result.error.message);
-    else if(authMode==='signup'&&!result.data.session) setMessage('Account created. Check your email to confirm your address, then sign in.');
-    else setMessage(authMode==='signup'?'Account created. Your workspace is ready.':'Signed in successfully.');
-  }
 
   async function signInWithGoogle(){
     if(!supabase)return;
@@ -120,7 +105,7 @@ export default function Home() {
 
   if(!authReady)return <div className="auth-screen"><div className="auth-card">Loading CodeVault…</div></div>;
   if(!supabase)return <div className="auth-screen"><div className="auth-card"><div className="brand"><div className="brand-mark"><Database size={18}/></div>CodeVault</div><h1>Connect your workspace</h1><p>Supabase environment variables are missing. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to your Vercel project, then redeploy.</p><div className="notice"><LockKeyhole size={15}/> Never put a service-role key in browser environment variables.</div></div></div>;
-  if(!user)return <div className="auth-screen"><form className="auth-card" onSubmit={authenticate}><div className="brand"><div className="brand-mark"><Database size={18}/></div>CodeVault</div><div className="eyebrow"><span className="eyebrow-dot"/> Your developer workspace</div><h1>{authMode==='signin'?'Welcome back.':'Create your account.'}</h1><p>Sign in to securely access your source-code workspace.</p>{authMode==='signup'&&<><label htmlFor="display-name">Your name</label><input id="display-name" value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Display name"/></>}<label htmlFor="email">Email</label><input id="email" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/><label htmlFor="password">Password</label><input id="password" type="password" autoComplete={authMode==='signin'?'current-password':'new-password'} minLength={8} required value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters"/><button className="primary auth-submit" disabled={authBusy}>{authBusy?'Please wait…':authMode==='signin'?'Sign in':'Create account'}</button><div className="auth-divider"><span>or</span></div><button type="button" className="google-auth-button" disabled={authBusy} onClick={signInWithGoogle}><span aria-hidden="true">G</span> Continue with Google</button><button type="button" className="auth-switch" onClick={()=>{setAuthMode(authMode==='signin'?'signup':'signin');setMessage('')}}>{authMode==='signin'?'New to CodeVault? Create an account':'Already have an account? Sign in'}</button>{message&&<div className="notice" role="status">{message}</div>}</form></div>;
+  if(!user)return <div className="auth-screen"><div className="auth-card google-only-card"><div className="brand"><div className="brand-mark"><Database size={18}/></div>CodeVault</div><div className="eyebrow"><span className="eyebrow-dot"/> Private developer workspace</div><h1>Welcome to CodeVault.</h1><p>Sign in securely with your approved Google account to access your source-code workspace.</p><button type="button" className="google-auth-button" disabled={authBusy} onClick={signInWithGoogle}><span aria-hidden="true">G</span>{authBusy?'Connecting to Google…':'Continue with Google'}</button>{message&&<div className="notice" role="status">{message}</div>}</div></div>;
 
   return <div className="app-shell">
     <aside className="sidebar"><div className="brand"><div className="brand-mark"><Database size={18}/></div><span>CodeVault</span></div><div className="workspace-label">Workspace</div><nav className="nav"><button className="active"><LayoutDashboard size={16}/>Dashboard</button><button onClick={()=>setFilter('All projects')}><Folder size={16}/>All projects</button><button onClick={()=>setMessage('Use New project to upload files into a project.')}><UploadCloud size={16}/>Upload files</button><button onClick={()=>setMessage('Open a project to inspect its retained versions.')}><Clock3 size={16}/>Version history</button><button onClick={()=>setMessage('Activity log is being added in a later milestone.')}><Activity size={16}/>Activity</button><button onClick={()=>setMessage('Trash and recovery are not yet enabled.')}><Archive size={16}/>Trash</button></nav><div className="sidebar-bottom"><div className="storage-card"><div className="storage-top"><span>Storage overview</span><HardDrive size={13}/></div><div className="storage-foot">Storage usage is calculated from your project versions.</div></div><div className="user-card"><div className="avatar">{(user.email||'CV').slice(0,2).toUpperCase()}</div><div className="user-meta">{user.email}<small>Signed in</small></div><button className="signout-btn" title="Sign out" onClick={signOut}><LogOut size={14}/></button></div></div></aside>
