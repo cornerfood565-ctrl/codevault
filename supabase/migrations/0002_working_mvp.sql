@@ -44,7 +44,7 @@ for each row execute procedure public.handle_new_codevault_user();
 -- Only owners, admins and developers may write project content.
 create or replace function public.can_write_org(org_id uuid)
 returns boolean language sql stable security definer set search_path = public
-as $$ select exists(select 1 from public.memberships m where m.organization_id = org_id and m.user_id = auth.uid() and m.role in ('owner','admin','developer')) $;
+as $$ select exists(select 1 from public.memberships m where m.organization_id = org_id and m.user_id = auth.uid() and m.role in ('owner','admin','developer')) $$;
 
 -- Allow project owners and organization editors to create and manage project metadata.
 drop policy if exists "Organization developers create projects" on public.projects;
