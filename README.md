@@ -85,11 +85,23 @@ Open http://localhost:3000.
 
 ## Supabase setup
 
-1. Create a Supabase project.
-2. Run the SQL migration in `supabase/migrations/0001_initial_schema.sql`.
-3. Create a private Storage bucket named `codevault-projects`.
-4. Copy `.env.example` to `.env.local` and add the project URL and publishable/anon key. Set the same two values in Vercel Project Settings → Environment Variables, for Production and Preview, then redeploy.
-5. Configure the trusted upload/extraction worker before enabling archive extraction in production.
+Apply the database migrations to the Supabase project in this exact order. Files committed to GitHub do not execute automatically in the hosted database.
+
+1. Open the Supabase project → SQL Editor → New query.
+2. Copy and run the complete contents of `supabase/migrations/0001_initial_schema.sql`.
+3. In a new SQL Editor query, copy and run `supabase/migrations/0002_working_mvp.sql`.
+4. Before running `supabase/migrations/0003_invite_only_allowlist.sql`, replace its `REPLACE-WITH-OWNER-EMAIL@example.com` placeholder with the owner's exact email address. Run the complete migration. This creates `public.codevault_email_allowlist` and seeds the owner account.
+5. Add each additional approved email to `public.codevault_email_allowlist` with role `member`. For example:
+   ```sql
+   insert into public.codevault_email_allowlist(email, access_role)
+   values ('approved-person@example.com', 'member')
+   on conflict (email) do nothing;
+   ```
+6. Copy `.env.example` to `.env.local` and add the project URL and publishable/anon key. Set the same two values in Vercel Project Settings → Environment Variables for Production, Preview and Development, then redeploy.
+7. For Google sign-in, enable Google under Authentication → Sign In / Providers and configure the Google OAuth Client ID and Client Secret there. Add the deployed app callback URL to Supabase Authentication → URL Configuration. The Google OAuth redirect URI shown by Supabase must be registered in Google Cloud Console.
+8. Configure the trusted upload/extraction worker before enabling archive extraction in production.
+
+**Important:** The migrations in this repository are source files only. They must be executed against your Supabase project (or deployed with the Supabase CLI) before the app can use their tables, policies and triggers. See the [Supabase migration guide](https://supabase.com/docs/guides/deployment/database-migrations).
 
 The dashboard now includes Supabase email/password authentication, personal workspace provisioning, persistent project creation, project status/metadata, and direct private-bucket uploads for individual files and folders. Apply every migration before using it. ZIP files are currently stored as archive objects; safe extraction and indexed ZIP browsing require the separate worker and are not yet implemented. Project detail/file browsing, download UI, team invitations, trash and activity history remain future milestones.
 
