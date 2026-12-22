@@ -160,3 +160,52 @@ html,body{background:#090a0c;color:#f5f6f7}
 @media(max-width:680px){.auth-globe-screen{display:flex;flex-direction:column;overflow:visible}.auth-showcase{min-height:570px;padding:22px 19px 18px}.showcase-label{font-size:7px;letter-spacing:1px}.globe-stage{height:390px;min-height:390px;width:100%;margin:4px 0}.developer-globe{width:clamp(220px,65vw,310px)}.globe-orbit{width:90%;height:34%}.globe-orbit-two{width:98%;height:45%}.float-card{min-width:145px;padding:8px;gap:7px}.float-card-icon{width:25px;height:25px}.float-card strong{font-size:9px}.float-card small{font-size:7px}.float-project{left:-1%;top:15%}.float-code{right:-1%;top:25%}.float-version{left:0;bottom:13%}.float-storage{right:0;bottom:9%}.globe-caption{bottom:0;font-size:7px}.showcase-footer{font-size:8px}.auth-panel-wrap{padding:42px 25px 50px;border-left:0;border-top:1px solid #ffffff12}.auth-panel{width:min(100%,420px)}.auth-panel-mark{margin-bottom:27px}.auth-panel h1{font-size:34px}.auth-panel-foot{margin-top:34px}}
 @media(max-width:380px){.auth-showcase{min-height:530px}.globe-stage{height:350px;min-height:350px}.float-card{min-width:132px}.float-storage{right:-5px}.float-code{right:-5px}}
 @media(prefers-reduced-motion:reduce){.developer-globe,.globe-orbit-one,.float-card{animation:none!important}}
+
+/* Refined unified CodeVault login — single surface, richer globe */
+.auth-globe-screen{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(350px,.88fr);min-height:100svh;padding:0;gap:0;background:#090a0c;overflow:hidden;position:relative}
+.auth-showcase{background:radial-gradient(ellipse at 47% 49%,#252b33 0%,#11151a 48%,#090a0c 82%);padding:30px clamp(26px,5vw,72px) 24px;min-height:100svh;position:relative}
+.auth-showcase:before{opacity:.12;background-size:72px 72px}
+.showcase-topline{justify-content:flex-start}
+.showcase-topline .brand{padding:0;color:#f5f6f7}
+.showcase-topline .brand-mark{width:36px;height:36px}
+.globe-stage{height:min(70vh,700px);min-height:520px;width:min(100%,790px);overflow:visible}
+.developer-globe{width:clamp(300px,37vw,480px);background:radial-gradient(circle at 34% 26%,#778492 0%,#46515e 19%,#202a35 52%,#090d13 82%);box-shadow:inset -45px -25px 70px #000e,inset 20px 14px 42px #ffffff26,0 0 95px #b8c7d51f,0 0 0 1px #e6edf52b}
+.globe-grid{opacity:.6;background:repeating-radial-gradient(ellipse at center,transparent 0 29px,#e4eaf033 30px 31px,transparent 32px 58px)}
+.globe-continents{position:absolute;z-index:2;inset:7% 4%;width:92%;height:86%;filter:drop-shadow(0 3px 10px #d9e1ea4d);opacity:.94}
+.globe-shine{z-index:3;background:linear-gradient(112deg,#ffffff2c 0%,transparent 36% 66%,#0009 100%),radial-gradient(ellipse at 27% 19%,#fff3,transparent 43%)}
+.globe-land{display:none}
+.float-card{background:linear-gradient(145deg,#252c35f2,#10151cf2);border-color:#e1e8f02b;box-shadow:0 18px 42px #0009,inset 0 1px #ffffff18}
+.float-project{left:1%;top:19%}.float-code{right:0;top:27%}.float-version{left:5%;bottom:17%}.float-storage{right:2%;bottom:14%}
+.auth-panel-wrap{background:transparent;border:0;padding:38px clamp(28px,5vw,76px);display:flex;align-items:center;justify-content:center}
+.auth-panel{width:min(100%,420px);padding:0;margin:0;background:transparent;border:0;box-shadow:none;transform:none;position:static}
+.auth-panel h1{font-size:clamp(34px,3.5vw,48px);line-height:1.06;letter-spacing:-2px}
+.auth-panel>p{font-size:13px;max-width:360px}
+.auth-panel .google-auth-button{height:52px}
+.auth-panel-foot{margin-top:42px}
+@media(max-width:900px){
+ .auth-globe-screen{display:flex;flex-direction:column;min-height:100svh;overflow:visible}
+ .auth-showcase{min-height:0;padding:22px 24px 0}
+ .globe-stage{height:clamp(390px,62vw,540px);min-height:390px;margin:0 auto}
+ .developer-globe{width:clamp(270px,48vw,390px)}
+ .globe-orbit{width:min(78vw,560px);height:30%}
+ .globe-orbit-two{width:min(86vw,620px);height:42%}
+ .float-project{left:7%;top:16%}.float-code{right:7%;top:24%}.float-version{left:9%;bottom:13%}.float-storage{right:8%;bottom:10%}
+ .globe-caption{bottom:1%}
+ .showcase-footer{display:none}
+ .auth-panel-wrap{padding:14px 28px 52px;display:block}
+ .auth-panel{max-width:470px;margin:0 auto}
+ .auth-panel-mark{display:none}
+ .auth-panel h1{font-size:36px}
+ .auth-panel-foot{margin-top:28px}
+}
+@media(max-width:480px){
+ .auth-showcase{padding:18px 17px 0}
+ .globe-stage{height:360px;min-height:360px}
+ .developer-globe{width:245px}
+ .globe-orbit{width:88%;height:31%}.globe-orbit-two{width:96%;height:43%}
+ .float-card{min-width:138px;padding:8px 9px}
+ .float-project{left:-2%;top:15%}.float-code{right:-2%;top:23%}.float-version{left:0;bottom:11%}.float-storage{right:0;bottom:8%}
+ .auth-panel-wrap{padding:10px 22px 42px}
+ .auth-panel h1{font-size:32px}
+ .auth-panel>p{font-size:12px}
+}
