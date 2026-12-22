@@ -52,7 +52,7 @@ export default function OpenGraphImage() {
           <div style={{marginTop:29,fontSize:11,letterSpacing:3,color:'#c0c6cf'}}>•  INVITE-ONLY ACCESS</div>
           <div style={{marginTop:18,fontSize:43,lineHeight:1.08,fontWeight:750,letterSpacing:-2}}>Your work deserves a vault.</div>
           <div style={{marginTop:18,fontSize:17,lineHeight:1.55,color:'#aab1bb'}}>One private home for your source code, project files and every important version.</div>
-          <div style={{marginTop:30,height:57,borderRadius:12,background:'#f3f4f6',color:'#171a1f,',display:'flex',alignItems:'center',justifyContent:'center',fontSize:16,fontWeight:700}}>G&nbsp;&nbsp; Continue with Google</div>
+          <div style={{marginTop:30,height:57,borderRadius:12,background:'#f3f4f6',color:'#171a1f',display:'flex',alignItems:'center',justifyContent:'center',fontSize:16,fontWeight:700}}>G&nbsp;&nbsp; Continue with Google</div>
           <div style={{marginTop:17,fontSize:11,color:'#9da5af',textAlign:'center'}}>♙  Secure sign-in · Approved accounts only</div>
         </div>
         <div style={{position:'absolute',left:62,bottom:35,fontSize:10,letterSpacing:3,color:'#77818e'}}>ORGANIZE. PRESERVE. BUILD.</div>
