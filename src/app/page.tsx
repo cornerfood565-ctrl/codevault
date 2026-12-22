@@ -154,7 +154,31 @@ export default function Home() {
 
   if(!authReady)return <div className="auth-screen"><div className="auth-card">Loading CodeVault…</div></div>;
   if(!supabase)return <div className="auth-screen"><div className="auth-card"><div className="brand"><div className="brand-mark"><Database size={18}/></div>CodeVault</div><h1>Connect your workspace</h1><p>Supabase environment variables are missing. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to your Vercel project, then redeploy.</p><div className="notice"><LockKeyhole size={15}/> Never put a service-role key in browser environment variables.</div></div></div>;
-  if(!user)return <div className="auth-screen"><div className="auth-card google-only-card"><div className="brand"><div className="brand-mark"><Database size={18}/></div>CodeVault</div><div className="eyebrow"><span className="eyebrow-dot"/> Private developer workspace</div><h1>Welcome to CodeVault.</h1><p>Sign in securely with your approved Google account to access your source-code workspace.</p><button type="button" className="google-auth-button" disabled={authBusy} onClick={signInWithGoogle}><span aria-hidden="true">G</span>{authBusy?'Connecting to Google…':'Continue with Google'}</button>{message&&<div className="notice" role="status">{message}</div>}</div></div>;
+  if(!user)return <div className="auth-screen auth-globe-screen">
+    <div className="auth-showcase">
+      <div className="showcase-topline"><div className="brand"><div className="brand-mark"><Database size={18}/></div><span>CodeVault</span></div><span className="showcase-label"><span className="eyebrow-dot"/> PRIVATE DEVELOPER SPACE</span></div>
+      <div className="globe-stage" aria-label="Decorative 3D globe with floating project, code and version cards">
+        <div className="globe-halo"/>
+        <div className="globe-orbit globe-orbit-one"/>
+        <div className="globe-orbit globe-orbit-two"/>
+        <div className="developer-globe"><div className="globe-grid"/><div className="globe-land globe-land-one"/><div className="globe-land globe-land-two"/><div className="globe-shine"/></div>
+        <div className="float-card float-project"><div className="float-card-icon"><Folder size={14}/></div><div><strong>Projects</strong><small>Everything in one place</small></div><span className="float-count">08</span></div>
+        <div className="float-card float-code"><div className="float-card-icon"><Code2 size={14}/></div><div><strong>source.ts</strong><small>TypeScript · 2.4 KB</small></div><span className="live-dot"/></div>
+        <div className="float-card float-version"><div className="float-card-icon"><Clock3 size={14}/></div><div><strong>Version 04</strong><small>Latest upload saved</small></div><Check size={14} className="float-check"/></div>
+        <div className="float-card float-storage"><div className="float-card-icon"><LockKeyhole size={14}/></div><div><strong>Private storage</strong><small>Your workspace, protected</small></div></div>
+        <div className="globe-caption"><span>01 / YOUR WORKSPACE</span><span>BUILT FOR WHAT YOU BUILD.</span></div>
+      </div>
+      <div className="showcase-footer"><span>Organize. Preserve. Build.</span><span>CODEVAULT © 2026</span></div>
+    </div>
+    <div className="auth-panel-wrap"><div className="auth-card google-only-card auth-panel">
+      <div className="auth-panel-mark"><Database size={17}/></div><div className="eyebrow"><span className="eyebrow-dot"/> INVITE-ONLY ACCESS</div>
+      <h1>Your work deserves a vault.</h1><p>One private home for your source code, project files and every important version.</p>
+      <button type="button" className="google-auth-button" disabled={authBusy} onClick={signInWithGoogle}><span aria-hidden="true">G</span>{authBusy?'Connecting to Google…':'Continue with Google'}</button>
+      <div className="auth-trust"><LockKeyhole size={13}/><span>Secure sign-in · Approved accounts only</span></div>
+      {message&&<div className="notice" role="status">{message}</div>}
+      <div className="auth-panel-foot">By continuing, you enter your private CodeVault workspace.</div>
+    </div></div>
+  </div>;
 
   return <div className="app-shell">
     <aside className="sidebar"><div className="brand"><div className="brand-mark"><Database size={18}/></div><span>CodeVault</span></div><div className="workspace-label">Workspace</div><nav className="nav"><button className={sidebarPanel==='dashboard'?'active':''} onClick={()=>openSidebarPanel('dashboard')}><LayoutDashboard size={16}/>Dashboard</button><button className={sidebarPanel==='projects'?'active':''} onClick={()=>{setFilter('All projects');openSidebarPanel('projects')}}><Folder size={16}/>All projects</button><button onClick={()=>setModal(true)}><UploadCloud size={16}/>Upload files</button><button className={sidebarPanel==='versions'?'active':''} onClick={()=>openSidebarPanel('versions')}><Clock3 size={16}/>Version history</button><button className={sidebarPanel==='activity'?'active':''} onClick={()=>openSidebarPanel('activity')}><Activity size={16}/>Activity</button><button className={sidebarPanel==='trash'?'active':''} onClick={()=>openSidebarPanel('trash')}><Archive size={16}/>Trash</button><button className={sidebarPanel==='settings'?'active':''} onClick={()=>openSidebarPanel('settings')}><Settings size={16}/>Settings</button></nav><div className="sidebar-bottom"><div className="storage-card"><div className="storage-top"><span>Storage overview</span><HardDrive size={13}/></div><div className="storage-foot">Storage usage is calculated from your project versions.</div></div><div className="user-card"><button type="button" className="developer-profile-trigger" onClick={()=>openSidebarPanel('settings')}><div className="avatar">{(profileName||user.email||'CV').slice(0,2).toUpperCase()}</div><div className="user-meta"><strong>{profileName||'Developer'}</strong><small>{user.email}</small></div><Settings size={15}/></button><button className="signout-btn" title="Sign out" onClick={signOut}><LogOut size={14}/></button></div></div></aside>
