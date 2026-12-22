@@ -171,7 +171,7 @@ export default function Home() {
       <div className="showcase-footer"><span>Organize. Preserve. Build.</span><span>CODEVAULT © 2026</span></div>
     </div>
     <div className="auth-panel-wrap"><div className="auth-card google-only-card auth-panel">
-      <div className="auth-panel-mark"><Database size={17}/></div><div className="eyebrow"><span className="eyebrow-dot"/> INVITE-ONLY ACCESS</div>
+      <div className="eyebrow"><span className="eyebrow-dot"/> INVITE-ONLY ACCESS</div>
       <h1>Your work deserves a vault.</h1><p>One private home for your source code, project files and every important version.</p>
       <button type="button" className="google-auth-button" disabled={authBusy} onClick={signInWithGoogle}><span aria-hidden="true">G</span>{authBusy?'Connecting to Google…':'Continue with Google'}</button>
       <div className="auth-trust"><LockKeyhole size={13}/><span>Secure sign-in · Approved accounts only</span></div>
